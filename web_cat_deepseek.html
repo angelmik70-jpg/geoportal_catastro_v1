@@ -1,0 +1,926 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Catastro Urbano - Geoportal - Miguel Morales Q</title>
+    
+    <!-- Leaflet CSS -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <!-- Leaflet Awesome Markers -->
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet-awesome-markers@2.0.3/dist/leaflet.awesome-markers.css" />
+    <!-- Font Awesome para iconos -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" />
+    <!-- Leaflet Cluster CSS -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.css" />
+    <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.Default.css" />
+    
+    <style>
+        /* ===== RESET Y ESTILOS GLOBALES ===== */
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+
+        body {
+            display: flex;
+            flex-direction: column;
+            height: 100vh;
+            background: #0a0e1a;
+            color: #e0e7ff;
+        }
+
+        /* ===== HEADER ===== */
+        .header {
+            background: linear-gradient(135deg, #0b1a3a 0%, #1a2d5a 50%, #2a1a4a 100%);
+            padding: 15px 30px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-bottom: 3px solid #6c5ce7;
+            box-shadow: 0 4px 20px rgba(108, 92, 231, 0.3);
+            z-index: 1000;
+            flex-shrink: 0;
+        }
+
+        .header h1 {
+            font-size: 28px;
+            font-weight: 700;
+            background: linear-gradient(90deg, #74b9ff, #a29bfe, #6c5ce7);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            text-shadow: none;
+            letter-spacing: 2px;
+        }
+
+        .header .subtitle {
+            font-size: 14px;
+            color: #aab8e6;
+            letter-spacing: 1px;
+        }
+
+        .header .badge {
+            background: rgba(108, 92, 231, 0.3);
+            padding: 6px 16px;
+            border-radius: 20px;
+            border: 1px solid #6c5ce7;
+            font-size: 12px;
+            color: #c8d6e5;
+        }
+
+        /* ===== LAYOUT PRINCIPAL ===== */
+        .main-container {
+            display: flex;
+            flex: 1;
+            overflow: hidden;
+        }
+
+        /* ===== PANEL LATERAL IZQUIERDO (LEYENDA/CONTROLES) ===== */
+        .sidebar-left {
+            width: 280px;
+            min-width: 280px;
+            background: linear-gradient(180deg, #0f1a2f 0%, #162040 100%);
+            padding: 20px 16px;
+            overflow-y: auto;
+            border-right: 2px solid #2a3a6a;
+            flex-shrink: 0;
+            z-index: 500;
+        }
+
+        .sidebar-left::-webkit-scrollbar {
+            width: 5px;
+        }
+        .sidebar-left::-webkit-scrollbar-track {
+            background: #0a0e1a;
+        }
+        .sidebar-left::-webkit-scrollbar-thumb {
+            background: #6c5ce7;
+            border-radius: 10px;
+        }
+
+        .panel-title {
+            font-size: 16px;
+            font-weight: 600;
+            color: #74b9ff;
+            border-bottom: 2px solid #2a3a6a;
+            padding-bottom: 10px;
+            margin-bottom: 18px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .panel-title i {
+            color: #a29bfe;
+        }
+
+        /* Capas base */
+        .layer-group {
+            margin-bottom: 24px;
+        }
+
+        .layer-group h4 {
+            font-size: 13px;
+            color: #8899cc;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            margin-bottom: 10px;
+            font-weight: 400;
+        }
+
+        .layer-item {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            padding: 10px 12px;
+            background: rgba(255, 255, 255, 0.04);
+            border-radius: 8px;
+            margin-bottom: 6px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            border: 1px solid transparent;
+        }
+
+        .layer-item:hover {
+            background: rgba(108, 92, 231, 0.15);
+            border-color: #6c5ce7;
+            transform: translateX(4px);
+        }
+
+        .layer-item .color-box {
+            width: 20px;
+            height: 20px;
+            border-radius: 4px;
+            flex-shrink: 0;
+        }
+
+        .layer-item .layer-name {
+            font-size: 14px;
+            color: #c8d6e5;
+        }
+
+        .layer-item .layer-badge {
+            margin-left: auto;
+            font-size: 10px;
+            background: rgba(108, 92, 231, 0.2);
+            padding: 2px 10px;
+            border-radius: 12px;
+            color: #a29bfe;
+        }
+
+        /* Leyenda de simbología */
+        .legend-section {
+            margin-top: 20px;
+            padding-top: 18px;
+            border-top: 2px solid #1a2a4a;
+        }
+
+        .legend-item {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            padding: 6px 0;
+            font-size: 13px;
+            color: #b0c4e8;
+        }
+
+        .legend-item .symbol {
+            width: 30px;
+            height: 20px;
+            border-radius: 3px;
+            flex-shrink: 0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 12px;
+        }
+
+        /* ===== PANEL LATERAL DERECHO (INFO) ===== */
+        .sidebar-right {
+            width: 260px;
+            min-width: 260px;
+            background: linear-gradient(180deg, #0f1a2f 0%, #162040 100%);
+            padding: 20px 16px;
+            overflow-y: auto;
+            border-left: 2px solid #2a3a6a;
+            flex-shrink: 0;
+            z-index: 500;
+        }
+
+        .sidebar-right::-webkit-scrollbar {
+            width: 5px;
+        }
+        .sidebar-right::-webkit-scrollbar-track {
+            background: #0a0e1a;
+        }
+        .sidebar-right::-webkit-scrollbar-thumb {
+            background: #6c5ce7;
+            border-radius: 10px;
+        }
+
+        .info-card {
+            background: rgba(255, 255, 255, 0.04);
+            border-radius: 10px;
+            padding: 14px;
+            margin-bottom: 14px;
+            border-left: 3px solid #6c5ce7;
+            transition: all 0.3s;
+        }
+
+        .info-card:hover {
+            background: rgba(108, 92, 231, 0.1);
+        }
+
+        .info-card .label {
+            font-size: 11px;
+            color: #6a7fa0;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .info-card .value {
+            font-size: 16px;
+            font-weight: 600;
+            color: #e0e7ff;
+            margin-top: 4px;
+        }
+
+        .info-card .value i {
+            color: #a29bfe;
+            margin-right: 6px;
+        }
+
+        /* ===== MAPA ===== */
+        #map {
+            flex: 1;
+            height: 100%;
+            background: #0a0e1a;
+            position: relative;
+        }
+
+        /* Controles de Leaflet personalizados */
+        .leaflet-control-zoom {
+            border: none !important;
+        }
+
+        .leaflet-control-zoom a {
+            background: #1a2a4a !important;
+            color: #c8d6e5 !important;
+            border-color: #2a3a6a !important;
+        }
+
+        .leaflet-control-zoom a:hover {
+            background: #2a3a6a !important;
+        }
+
+        /* Tooltip personalizado */
+        .custom-tooltip {
+            background: rgba(15, 26, 47, 0.92) !important;
+            border: 1px solid #6c5ce7 !important;
+            border-radius: 8px !important;
+            color: #e0e7ff !important;
+            padding: 8px 14px !important;
+            font-size: 13px !important;
+            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.5) !important;
+            backdrop-filter: blur(6px);
+        }
+
+        .custom-tooltip::before {
+            border-top-color: #6c5ce7 !important;
+        }
+
+        /* Popup personalizado */
+        .custom-popup .leaflet-popup-content-wrapper {
+            background: #0f1a2f !important;
+            border-radius: 10px !important;
+            border: 1px solid #2a3a6a !important;
+            box-shadow: 0 8px 30px rgba(0, 0, 0, 0.7) !important;
+            color: #e0e7ff !important;
+        }
+
+        .custom-popup .leaflet-popup-tip {
+            background: #0f1a2f !important;
+            border: 1px solid #2a3a6a !important;
+        }
+
+        .custom-popup .leaflet-popup-content {
+            padding: 6px 4px !important;
+            min-width: 200px;
+        }
+
+        .popup-title {
+            font-size: 16px;
+            font-weight: 700;
+            color: #74b9ff;
+            border-bottom: 1px solid #2a3a6a;
+            padding-bottom: 6px;
+            margin-bottom: 8px;
+        }
+
+        .popup-row {
+            display: flex;
+            justify-content: space-between;
+            padding: 3px 0;
+            font-size: 13px;
+        }
+
+        .popup-row .popup-label {
+            color: #6a7fa0;
+        }
+
+        .popup-row .popup-value {
+            color: #c8d6e5;
+            font-weight: 500;
+        }
+
+        /* ===== RESPONSIVE ===== */
+        @media (max-width: 1024px) {
+            .sidebar-left {
+                width: 220px;
+                min-width: 220px;
+                padding: 14px 10px;
+            }
+            .sidebar-right {
+                width: 200px;
+                min-width: 200px;
+                padding: 14px 10px;
+            }
+        }
+
+        @media (max-width: 768px) {
+            .sidebar-left,
+            .sidebar-right {
+                display: none;
+            }
+            .header h1 {
+                font-size: 20px;
+            }
+            .header .subtitle {
+                display: none;
+            }
+        }
+
+        /* ===== ESTADÍSTICAS EN EL HEADER ===== */
+        .stats {
+            display: flex;
+            gap: 20px;
+            align-items: center;
+        }
+
+        .stats .stat-item {
+            text-align: center;
+        }
+
+        .stats .stat-number {
+            font-size: 18px;
+            font-weight: 700;
+            color: #a29bfe;
+        }
+
+        .stats .stat-label {
+            font-size: 10px;
+            color: #6a7fa0;
+            text-transform: uppercase;
+        }
+    </style>
+</head>
+<body>
+
+    <!-- ===== HEADER ===== -->
+    <header class="header">
+        <div>
+            <h1><i class="fas fa-city" style="color: #6c5ce7; -webkit-text-fill-color: #6c5ce7;"></i> Catastro Urbano - Miguel Morales Q</h1>
+            <span class="subtitle">Geoportal Interactivo · Datos Catastrales</span>
+        </div>
+        <div class="stats">
+            <div class="stat-item">
+                <div class="stat-number" id="manzanasCount">0</div>
+                <div class="stat-label">Manzanas</div>
+            </div>
+            <div class="stat-item">
+                <div class="stat-number" id="lotesCount">0</div>
+                <div class="stat-label">Lotes</div>
+            </div>
+            <span class="badge"><i class="fas fa-map-marked-alt"></i> SIG</span>
+        </div>
+    </header>
+
+    <!-- ===== CONTENEDOR PRINCIPAL ===== -->
+    <div class="main-container">
+
+        <!-- ===== SIDEBAR IZQUIERDO ===== -->
+        <aside class="sidebar-left">
+            <div class="panel-title">
+                <i class="fas fa-layer-group"></i> Capas y Leyenda
+            </div>
+
+            <!-- Capas Base -->
+            <div class="layer-group">
+                <h4><i class="fas fa-map"></i> Cartografía Base</h4>
+                <div class="layer-item" onclick="switchBaseLayer('satellite')">
+                    <div class="color-box" style="background: #1a3a5a;"></div>
+                    <span class="layer-name">Satelital (ESRI)</span>
+                    <span class="layer-badge">HD</span>
+                </div>
+                <div class="layer-item" onclick="switchBaseLayer('osm')">
+                    <div class="color-box" style="background: #2a4a3a;"></div>
+                    <span class="layer-name">OpenStreetMap</span>
+                    <span class="layer-badge">OSM</span>
+                </div>
+                <div class="layer-item" onclick="switchBaseLayer('sober')">
+                    <div class="color-box" style="background: #3a3a5a;"></div>
+                    <span class="layer-name">Sobria (CartoDB)</span>
+                    <span class="layer-badge">Clean</span>
+                </div>
+            </div>
+
+            <!-- Capas Temáticas -->
+            <div class="layer-group">
+                <h4><i class="fas fa-building"></i> Capas Catastrales</h4>
+                <div class="layer-item" id="toggleManzanas" onclick="toggleLayer('manzanas')">
+                    <div class="color-box" style="background: linear-gradient(135deg, #6c5ce7, #a29bfe);"></div>
+                    <span class="layer-name">Manzanas</span>
+                    <span class="layer-badge" id="manzanasStatus">●</span>
+                </div>
+                <div class="layer-item" id="toggleLotes" onclick="toggleLayer('lotes')">
+                    <div class="color-box" style="background: linear-gradient(135deg, #0984e3, #74b9ff);"></div>
+                    <span class="layer-name">Lotes</span>
+                    <span class="layer-badge" id="lotesStatus">●</span>
+                </div>
+            </div>
+
+            <!-- Leyenda de Simbología -->
+            <div class="legend-section">
+                <div class="panel-title" style="font-size:14px; border-bottom-color: #1a2a4a;">
+                    <i class="fas fa-palette"></i> Simbología
+                </div>
+                <div class="legend-item">
+                    <div class="symbol" style="background: linear-gradient(135deg, #6c5ce7, #a29bfe); border-radius: 4px;"></div>
+                    <span>Manzanas Catastrales</span>
+                </div>
+                <div class="legend-item">
+                    <div class="symbol" style="background: linear-gradient(135deg, #0984e3, #74b9ff); border-radius: 4px;"></div>
+                    <span>Lotes Catastrales</span>
+                </div>
+                <div class="legend-item">
+                    <div class="symbol" style="background: none; border: 2px dashed #6c5ce7; border-radius: 50%; width:16px; height:16px;"></div>
+                    <span>Punto de Interés</span>
+                </div>
+                <div class="legend-item" style="margin-top:6px; font-size:11px; color:#6a7fa0;">
+                    <i class="fas fa-info-circle"></i> Hover para tooltip · Click para detalles
+                </div>
+            </div>
+        </aside>
+
+        <!-- ===== MAPA ===== -->
+        <div id="map"></div>
+
+        <!-- ===== SIDEBAR DERECHO ===== -->
+        <aside class="sidebar-right">
+            <div class="panel-title" style="font-size:15px;">
+                <i class="fas fa-info-circle"></i> Información
+            </div>
+
+            <div class="info-card">
+                <div class="label"><i class="fas fa-vector-square"></i> Manzana seleccionada</div>
+                <div class="value" id="selectedManzana">—</div>
+            </div>
+
+            <div class="info-card">
+                <div class="label"><i class="fas fa-th-large"></i> Lote seleccionado</div>
+                <div class="value" id="selectedLote">—</div>
+            </div>
+
+            <div class="info-card">
+                <div class="label"><i class="fas fa-ruler-combined"></i> Área total (m²)</div>
+                <div class="value" id="totalArea">—</div>
+            </div>
+
+            <div class="info-card" style="border-left-color: #0984e3;">
+                <div class="label"><i class="fas fa-mouse-pointer"></i> Coordenadas</div>
+                <div class="value" id="mouseCoords" style="font-size:13px; font-weight:400;">—</div>
+            </div>
+
+            <div style="margin-top:16px; padding-top:14px; border-top:2px solid #1a2a4a;">
+                <div style="font-size:11px; color:#4a5a7a; line-height:1.6;">
+                    <i class="fas fa-database"></i> Datos simulados · 
+                    <i class="fas fa-code"></i> Leaflet v1.9
+                </div>
+            </div>
+        </aside>
+
+    </div>
+
+    <!-- ===== SCRIPTS ===== -->
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/leaflet-awesome-markers@2.0.3/dist/leaflet.awesome-markers.min.js"></script>
+    <script src="https://unpkg.com/leaflet.markercluster@1.5.3/dist/leaflet.markercluster.js"></script>
+
+    <script>
+        // ============================================================
+        // 1. CONFIGURACIÓN INICIAL
+        // ============================================================
+        const map = L.map('map', {
+            center: [-33.4489, -70.6693], // Santiago, Chile (ajusta a tu ciudad)
+            zoom: 13,
+            zoomControl: false,
+            fadeAnimation: true,
+            zoomAnimation: true,
+        });
+
+        // Control de zoom personalizado
+        L.control.zoom({
+            position: 'bottomright'
+        }).addTo(map);
+
+        // ============================================================
+        // 2. CAPAS BASE (3 opciones)
+        // ============================================================
+        const baseLayers = {
+            satellite: L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
+                attribution: 'ESRI',
+                maxZoom: 19,
+                subdomains: [''],
+            }),
+            osm: L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                attribution: '© OpenStreetMap',
+                maxZoom: 19,
+            }),
+            sober: L.tileLayer('https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png', {
+                attribution: '© CartoDB',
+                maxZoom: 19,
+            }),
+        };
+
+        // Capa activa por defecto
+        let activeBaseLayer = 'satellite';
+        baseLayers.satellite.addTo(map);
+
+        // Función para cambiar capa base
+        window.switchBaseLayer = function(key) {
+            if (activeBaseLayer === key) return;
+            map.removeLayer(baseLayers[activeBaseLayer]);
+            baseLayers[key].addTo(map);
+            activeBaseLayer = key;
+            // Feedback visual
+            document.querySelectorAll('.layer-item').forEach(el => {
+                el.style.borderColor = 'transparent';
+            });
+            // Resaltar la capa seleccionada (buscamos por nombre)
+            const items = document.querySelectorAll('.layer-item');
+            const names = ['Satelital (ESRI)', 'OpenStreetMap', 'Sobria (CartoDB)'];
+            items.forEach((el, idx) => {
+                if (el.querySelector('.layer-name')?.textContent === names[key === 'satellite' ? 0 : key === 'osm' ? 1 :
+                        2]) {
+                    el.style.borderColor = '#6c5ce7';
+                }
+            });
+        };
+
+        // ============================================================
+        // 3. GENERACIÓN DE DATOS CATASTRALES (SIMULADOS)
+        // ============================================================
+        // Centro de Santiago
+        const center = [-33.4489, -70.6693];
+
+        // Función para generar polígonos de manzanas (cuadrícula irregular)
+        function generateManzanas() {
+            const features = [];
+            const colors = ['#6c5ce7', '#7c6cf0', '#8c7cf5', '#9c8cfa', '#ac9cff'];
+            const offsets = [
+                [-0.005, -0.005],
+                [0.005, -0.005],
+                [-0.005, 0.005],
+                [0.005, 0.005],
+                [-0.008, 0.002],
+                [0.008, -0.002],
+                [-0.002, 0.008],
+                [0.002, -0.008]
+            ];
+
+            offsets.forEach((offset, idx) => {
+                const lat = center[0] + offset[0];
+                const lng = center[1] + offset[1];
+                const size = 0.002 + Math.random() * 0.003;
+                const coords = [
+                    [lat - size, lng - size * 0.8],
+                    [lat - size * 0.3, lng - size],
+                    [lat + size * 0.7, lng - size * 0.6],
+                    [lat + size, lng + size * 0.3],
+                    [lat + size * 0.2, lng + size],
+                    [lat - size * 0.5, lng + size * 0.7],
+                    [lat - size, lng + size * 0.2],
+                ];
+                features.push({
+                    type: 'Feature',
+                    properties: {
+                        id: `M-${String(idx+1).padStart(3,'0')}`,
+                        nombre: `Manzana ${String.fromCharCode(65+idx)}`,
+                        area: (1500 + Math.random() * 3000).toFixed(0),
+                        uso: ['Residencial', 'Comercial', 'Mixto', 'Industrial'][idx % 4],
+                        color: colors[idx % colors.length],
+                    },
+                    geometry: {
+                        type: 'Polygon',
+                        coordinates: [coords.map(c => [c[1], c[0]])]
+                    }
+                });
+            });
+            return features;
+        }
+
+        // Función para generar lotes dentro de manzanas
+        function generateLotes(manzanas) {
+            const lotes = [];
+            const colors = ['#0984e3', '#1a94f0', '#2aa4ff', '#4ab4ff', '#6ac4ff'];
+            let idCounter = 1;
+
+            manzanas.forEach((m, mi) => {
+                const coords = m.geometry.coordinates[0];
+                const centerLat = coords.reduce((s, c) => s + c[1], 0) / coords.length;
+                const centerLng = coords.reduce((s, c) => s + c[0], 0) / coords.length;
+
+                // Generar 3-5 lotes por manzana
+                const numLotes = 3 + Math.floor(Math.random() * 3);
+                for (let i = 0; i < numLotes; i++) {
+                    const angle = (i / numLotes) * 2 * Math.PI + Math.random() * 0.3;
+                    const dist = 0.0008 + Math.random() * 0.0015;
+                    const latOff = Math.sin(angle) * dist;
+                    const lngOff = Math.cos(angle) * dist * 0.8;
+                    const size = 0.0006 + Math.random() * 0.001;
+
+                    const loteCoords = [
+                        [centerLat + latOff - size, centerLng + lngOff - size * 0.7],
+                        [centerLat + latOff - size * 0.2, centerLng + lngOff - size],
+                        [centerLat + latOff + size * 0.6, centerLng + lngOff - size * 0.5],
+                        [centerLat + latOff + size, centerLng + lngOff + size * 0.4],
+                        [centerLat + latOff + size * 0.3, centerLng + lngOff + size],
+                        [centerLat + latOff - size * 0.4, centerLng + lngOff + size * 0.6],
+                    ];
+
+                    const area = (80 + Math.random() * 250).toFixed(0);
+                    lotes.push({
+                        type: 'Feature',
+                        properties: {
+                            id: `L-${String(idCounter++).padStart(4,'0')}`,
+                            manzana: m.properties.id,
+                            area: area,
+                            propietario: ['López', 'González', 'Rodríguez', 'Fernández', 'Martínez'][Math.floor(Math
+                            .random() * 5)],
+                            valor: (parseInt(area) * 1200 + Math.random() * 50000).toFixed(0),
+                            color: colors[i % colors.length],
+                        },
+                        geometry: {
+                            type: 'Polygon',
+                            coordinates: [loteCoords.map(c => [c[1], c[0]])]
+                        }
+                    });
+                }
+            });
+            return lotes;
+        }
+
+        // Generar datos
+        const manzanasGeoJSON = generateManzanas();
+        const lotesGeoJSON = generateLotes(manzanasGeoJSON);
+
+        // ============================================================
+        // 4. CREAR CAPAS CON SIMBOLOGÍA DE ALTO IMPACTO
+        // ============================================================
+
+        // --- 4a. Capa de Manzanas (con estilo y efectos) ---
+        const manzanasLayer = L.geoJSON(manzanasGeoJSON, {
+            style: function(feature) {
+                return {
+                    fillColor: feature.properties.color,
+                    fillOpacity: 0.35,
+                    color: '#a29bfe',
+                    weight: 2.5,
+                    opacity: 0.9,
+                    dashArray: null,
+                    shadowColor: 'rgba(108,92,231,0.4)',
+                    shadowBlur: 10,
+                };
+            },
+            onEachFeature: function(feature, layer) {
+                // Tooltip (hover)
+                layer.bindTooltip(`
+                    <strong>${feature.properties.nombre}</strong><br>
+                    ID: ${feature.properties.id}<br>
+                    Uso: ${feature.properties.uso}
+                `, {
+                    className: 'custom-tooltip',
+                    direction: 'auto',
+                    sticky: true,
+                });
+
+                // Popup (click)
+                layer.bindPopup(`
+                    <div class="popup-title">${feature.properties.nombre}</div>
+                    <div class="popup-row"><span class="popup-label">ID Catastral:</span><span class="popup-value">${feature.properties.id}</span></div>
+                    <div class="popup-row"><span class="popup-label">Área:</span><span class="popup-value">${feature.properties.area} m²</span></div>
+                    <div class="popup-row"><span class="popup-label">Uso:</span><span class="popup-value">${feature.properties.uso}</span></div>
+                    <div class="popup-row"><span class="popup-label">Lotes:</span><span class="popup-value">${lotesGeoJSON.filter(l => l.properties.manzana === feature.properties.id).length}</span></div>
+                `, {
+                    className: 'custom-popup',
+                    maxWidth: 260,
+                });
+
+                // Hover effect (cambio de estilo al pasar)
+                layer.on('mouseover', function(e) {
+                    this.setStyle({
+                        fillOpacity: 0.6,
+                        weight: 3.5,
+                        color: '#ffffff',
+                    });
+                    this.bringToFront();
+                    // Actualizar panel derecho
+                    document.getElementById('selectedManzana').innerHTML =
+                        `<i class="fas fa-building"></i> ${feature.properties.nombre} (${feature.properties.id})`;
+                });
+                layer.on('mouseout', function(e) {
+                    this.setStyle({
+                        fillOpacity: 0.35,
+                        weight: 2.5,
+                        color: '#a29bfe',
+                    });
+                });
+
+                // Click actualiza panel derecho con más detalle
+                layer.on('click', function(e) {
+                    const areaTotal = lotesGeoJSON
+                        .filter(l => l.properties.manzana === feature.properties.id)
+                        .reduce((sum, l) => sum + parseFloat(l.properties.area), 0);
+                    document.getElementById('totalArea').innerHTML =
+                        `<i class="fas fa-ruler-combined"></i> ${areaTotal.toFixed(0)} m²`;
+                });
+            }
+        });
+
+        // --- 4b. Capa de Lotes (con simbología de alto impacto) ---
+        const lotesLayer = L.geoJSON(lotesGeoJSON, {
+            style: function(feature) {
+                return {
+                    fillColor: feature.properties.color,
+                    fillOpacity: 0.5,
+                    color: '#74b9ff',
+                    weight: 1.5,
+                    opacity: 0.8,
+                    dashArray: '3 4',
+                };
+            },
+            onEachFeature: function(feature, layer) {
+                // Tooltip
+                layer.bindTooltip(`
+                    <strong>Lote ${feature.properties.id}</strong><br>
+                    Propietario: ${feature.properties.propietario}<br>
+                    Área: ${feature.properties.area} m²
+                `, {
+                    className: 'custom-tooltip',
+                    direction: 'auto',
+                    sticky: true,
+                });
+
+                // Popup
+                layer.bindPopup(`
+                    <div class="popup-title">Lote ${feature.properties.id}</div>
+                    <div class="popup-row"><span class="popup-label">Manzana:</span><span class="popup-value">${feature.properties.manzana}</span></div>
+                    <div class="popup-row"><span class="popup-label">Propietario:</span><span class="popup-value">${feature.properties.propietario}</span></div>
+                    <div class="popup-row"><span class="popup-label">Área:</span><span class="popup-value">${feature.properties.area} m²</span></div>
+                    <div class="popup-row"><span class="popup-label">Valor estimado:</span><span class="popup-value">$${parseInt(feature.properties.valor).toLocaleString()}</span></div>
+                `, {
+                    className: 'custom-popup',
+                    maxWidth: 260,
+                });
+
+                // Efectos hover
+                layer.on('mouseover', function(e) {
+                    this.setStyle({
+                        fillOpacity: 0.75,
+                        weight: 2.5,
+                        color: '#ffffff',
+                    });
+                    this.bringToFront();
+                    document.getElementById('selectedLote').innerHTML =
+                        `<i class="fas fa-th-large"></i> ${feature.properties.id} · ${feature.properties.propietario}`;
+                });
+                layer.on('mouseout', function(e) {
+                    this.setStyle({
+                        fillOpacity: 0.5,
+                        weight: 1.5,
+                        color: '#74b9ff',
+                    });
+                });
+
+                layer.on('click', function(e) {
+                    document.getElementById('totalArea').innerHTML =
+                        `<i class="fas fa-ruler-combined"></i> ${feature.properties.area} m²`;
+                });
+            }
+        });
+
+        // ============================================================
+        // 5. AÑADIR CAPAS AL MAPA
+        // ============================================================
+        // Orden: Manzanas primero (abajo), Lotes encima
+        manzanasLayer.addTo(map);
+        lotesLayer.addTo(map);
+
+        // Actualizar contadores en header
+        document.getElementById('manzanasCount').textContent = manzanasGeoJSON.length;
+        document.getElementById('lotesCount').textContent = lotesGeoJSON.length;
+
+        // ============================================================
+        // 6. CONTROLES DE VISIBILIDAD (toggle)
+        // ============================================================
+        let manzanasVisible = true;
+        let lotesVisible = true;
+
+        window.toggleLayer = function(type) {
+            if (type === 'manzanas') {
+                manzanasVisible = !manzanasVisible;
+                if (manzanasVisible) {
+                    map.addLayer(manzanasLayer);
+                    document.getElementById('manzanasStatus').textContent = '●';
+                    document.getElementById('manzanasStatus').style.color = '#6c5ce7';
+                } else {
+                    map.removeLayer(manzanasLayer);
+                    document.getElementById('manzanasStatus').textContent = '○';
+                    document.getElementById('manzanasStatus').style.color = '#4a5a7a';
+                }
+            } else if (type === 'lotes') {
+                lotesVisible = !lotesVisible;
+                if (lotesVisible) {
+                    map.addLayer(lotesLayer);
+                    document.getElementById('lotesStatus').textContent = '●';
+                    document.getElementById('lotesStatus').style.color = '#0984e3';
+                } else {
+                    map.removeLayer(lotesLayer);
+                    document.getElementById('lotesStatus').textContent = '○';
+                    document.getElementById('lotesStatus').style.color = '#4a5a7a';
+                }
+            }
+        };
+
+        // ============================================================
+        // 7. MOUSE COORDENADAS (panel derecho)
+        // ============================================================
+        map.on('mousemove', function(e) {
+            const lat = e.latlng.lat.toFixed(6);
+            const lng = e.latlng.lng.toFixed(6);
+            document.getElementById('mouseCoords').innerHTML =
+                `<i class="fas fa-crosshairs"></i> ${lat}, ${lng}`;
+        });
+
+        // ============================================================
+        // 8. Ajustar vista inicial (opcional: zoom a los datos)
+        // ============================================================
+        const bounds = manzanasLayer.getBounds();
+        if (bounds.isValid()) {
+            map.fitBounds(bounds, { padding: [40, 40] });
+        }
+
+        // ============================================================
+        // 9. MARCADORES DE PUNTOS DE INTERÉS (ejemplo)
+        // ============================================================
+        const puntosInteres = [
+            { lat: -33.4489, lng: -70.6693, nombre: 'Plaza de Armas', tipo: 'Cultural' },
+            { lat: -33.4520, lng: -70.6720, nombre: 'Mercado Central', tipo: 'Comercial' },
+            { lat: -33.4450, lng: -70.6650, nombre: 'Estación Mapocho', tipo: 'Cultural' },
+        ];
+
+        const iconoPersonalizado = L.divIcon({
+            html: '<i class="fas fa-circle" style="color: #6c5ce7; font-size: 14px; text-shadow: 0 0 10px rgba(108,92,231,0.8);"></i>',
+            className: '',
+            iconSize: [14, 14],
+            iconAnchor: [7, 7],
+        });
+
+        puntosInteres.forEach(p => {
+            L.marker([p.lat, p.lng], { icon: iconoPersonalizado })
+                .addTo(map)
+                .bindTooltip(`<strong>${p.nombre}</strong><br>${p.tipo}`, {
+                    className: 'custom-tooltip',
+                    direction: 'top',
+                })
+                .bindPopup(`
+                    <div class="popup-title">${p.nombre}</div>
+                    <div class="popup-row"><span class="popup-label">Tipo:</span><span class="popup-value">${p.tipo}</span></div>
+                    <div class="popup-row"><span class="popup-label">Coordenadas:</span><span class="popup-value">${p.lat.toFixed(4)}, ${p.lng.toFixed(4)}</span></div>
+                `, { className: 'custom-popup' });
+        });
+
+        // ============================================================
+        // 10. EFECTO DE CARGA (feedback visual)
+        // ============================================================
+        console.log('🏙️ Geoportal Catastro Urbano cargado correctamente');
+        console.log(`📊 ${manzanasGeoJSON.length} manzanas, ${lotesGeoJSON.length} lotes`);
+
+        // Resaltar capa base activa inicial
+        document.querySelector('.layer-item')?.style.setProperty('border-color', '#6c5ce7', 'important');
+    </script>
+
+</body>
+</html>
